@@ -6,7 +6,7 @@ Tracking only; never merge this branch or base contribution PRs on it.
 
 ## Rules
 - Verify upstream contribution and AI policies, instructions, PR template, CI and historical rejected PRs. Disclose AI assistance truthfully; respect assignment and approval rules.
-- Select only open, unassigned maintainer/member-authored issues without active competing PRs or claimed work; check timelines, comments, linked PRs and current code. Recheck before submission.
+- Select open, unassigned issues regardless of author association, without active competing PRs or claimed work; check timelines, comments, linked PRs and current code. Recheck before submission.
 - One active upstream PR per organization. Independently base fixes on current upstream target; no stacked PRs. Minimal cohesive change with regression tests, no unrelated refactoring.
 - Reproduce, run relevant tests and check fork CI without adding secrets. Record exact SHAs, commands, results and limitations. Do not claim unrun checks passed or submit if validation cannot be established.
 - Review diff for scope, compatibility, style, test quality and security. Leave approval/merge to maintainers. Monitor own PR comments and CI and address substantive feedback; do not spam.
@@ -23,3 +23,7 @@ Tracking only; never merge this branch or base contribution PRs on it.
 - CONTRIBUTING.md and AI_POLICY.md require personal understanding/testing, end-to-end evidence, frontend demos or backend regression tests, and AI disclosure. Backend CI does not run on upstream fork PRs; maintainers recreate accepted changes internally. No upstream PR until these gates are met.
 - #143481 has related PRs #144095/#143500; #147877 requires internal design decision; #76278 already has a reported implementation and another contributor's claim. #147642 depends on private messaging configuration for validation.
 - Screened five additional member-authored candidates via issue timelines: #142214 linked #143892; #136251 linked #140131/#144362/#144366/#144425/#144450; #141359 linked #141376 and requires internal decision; #130324 linked #130335; #126142 explicitly asks contributors to check with team before work. Do not duplicate these or presume unassigned means available. No implementation selected.
+
+## 2026-12-04 — revised workflow
+- User removed the maintainer-authorship eligibility restriction; all issue authors may qualify. Repository-specific approval, no duplicate/claimed work, independent PR base, tests and CI gates remain unchanged.
+- The hourly schedule is read-only PR status notification; no repository writes, implementation, CI triggers, reviews or tracking updates from the schedule. Implementation, validation and PR creation are separate interactive work.
