@@ -18,3 +18,8 @@ Tracking only; never merge this branch or base contribution PRs on it.
 ## 2026-12-04 — initial screening
 - Initial open unassigned issue search identified member-authored #147877, #147642, #143481 and others. Check linked work, contribution policy and CI requirements before selection.
 - No implementation or PR submitted; initial scan only.
+
+## 2026-12-04 — cycles 2–4
+- CONTRIBUTING.md and AI_POLICY.md require personal understanding/testing, end-to-end evidence, frontend demos or backend regression tests, and AI disclosure. Backend CI does not run on upstream fork PRs; maintainers recreate accepted changes internally. No upstream PR until these gates are met.
+- #143481 has related PRs #144095/#143500; #147877 requires internal design decision; #76278 already has a reported implementation and another contributor's claim. #147642 depends on private messaging configuration for validation.
+- Screened five additional member-authored candidates via issue timelines: #142214 linked #143892; #136251 linked #140131/#144362/#144366/#144425/#144450; #141359 linked #141376 and requires internal decision; #130324 linked #130335; #126142 explicitly asks contributors to check with team before work. Do not duplicate these or presume unassigned means available. No implementation selected.
