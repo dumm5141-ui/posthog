@@ -14,3 +14,7 @@ Tracking only; never merge this branch or base contribution PRs on it.
 
 ## Log
 - 2026-12-04: Upstream parent verified; tracking initialized. No new contribution submitted.
+
+## 2026-12-04 — initial screening
+- Initial open unassigned issue search identified member-authored #147877, #147642, #143481 and others. Check linked work, contribution policy and CI requirements before selection.
+- No implementation or PR submitted; initial scan only.
