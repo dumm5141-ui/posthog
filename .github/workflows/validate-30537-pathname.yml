@@ -37,3 +37,40 @@ jobs:
               run: pnpm --filter=@posthog/frontend build:products
             - name: Run native Jest suite
               run: pnpm --filter=@posthog/frontend exec jest --runInBand --forceExit --runTestsByPath src/scenes/insights/utils.test.ts
+
+            - name: Check changed-file formatting
+              run: pnpm exec oxfmt --check frontend/src/scenes/insights/utils.tsx frontend/src/scenes/insights/utils.test.ts
+            - name: Verify regression tests fail against upstream formatter
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  source_file=frontend/src/scenes/insights/utils.tsx
+                  test "$(git rev-parse HEAD^)" = "1e28a7b4be8996c6543ea714be97e47d9fbc3661"
+                  trap 'git restore --source=HEAD -- "$source_file"' EXIT
+                  git show "HEAD^:$source_file" > "$source_file"
+                  set +e
+                  pnpm --filter=@posthog/frontend exec jest --runInBand --forceExit --runTestsByPath src/scenes/insights/utils.test.ts --json --outputFile="$RUNNER_TEMP/pathname-baseline.json"
+                  status=$?
+                  set -e
+                  test "$status" = 1
+                  node - "$RUNNER_TEMP/pathname-baseline.json" <<'NODE'
+                  const assert = require('node:assert/strict')
+                  const result = require(process.argv[2])
+                  const failed = result.testResults.flatMap(suite => suite.assertionResults.filter(test => test.status === 'failed').map(test => test.title))
+                  const expected = [
+                      'formats event pathname /%E6%97%A5%E6%9C%AC as /日本',
+                      'formats event pathname /%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE as /বাংলা',
+                      'formats event pathname /a%2Fb as /a/b',
+                      'formats event pathname /%252F as /%2F',
+                      'decodes only the pathname in multiple breakdowns',
+                      'formats a single modern pathname breakdown without an explicit index',
+                      'decodes a pathname before truncating its label',
+                  ]
+                  assert.equal(result.numTotalTests, 88)
+                  assert.equal(result.numPassedTests, 81)
+                  assert.equal(result.numFailedTests, expected.length)
+                  assert.deepEqual(failed.sort(), expected.sort())
+                  console.log('Baseline: 81/88 passed; all seven expected regressions reproduced.')
+                  NODE
+            - name: Verify clean restored candidate
+              run: git diff --exit-code -- frontend/src/scenes/insights/utils.tsx frontend/src/scenes/insights/utils.test.ts
