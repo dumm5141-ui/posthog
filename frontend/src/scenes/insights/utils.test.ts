@@ -287,9 +287,9 @@ describe('formatBreakdownLabel()', () => {
         expect(formatBreakdownLabel(encoded, { breakdown: 'name', breakdown_type: 'event' }, [], identity)).toEqual(
             encoded
         )
-        expect(formatBreakdownLabel(encoded, { breakdown: '$pathname', breakdown_type: 'person' }, [], identity)).toEqual(
-            encoded
-        )
+        expect(
+            formatBreakdownLabel(encoded, { breakdown: '$pathname', breakdown_type: 'person' }, [], identity)
+        ).toEqual(encoded)
         const url = 'https://example.com/a%2Fb'
         expect(formatBreakdownLabel(url, { breakdown: '$current_url', breakdown_type: 'event' }, [], identity)).toEqual(
             url
