@@ -24,11 +24,11 @@ jobs:
         steps:
             - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
-                  ref: b2d65347c01e726e13e245341d5fef317cde5ebc
-                  fetch-depth: 2
+                  ref: da0b9e044c91b4a54a013b06eeb1628dbee8ba6a
+                  fetch-depth: 3
                   persist-credentials: false
             - name: Verify exact candidate
-              run: test "$(git rev-parse HEAD)" = "b2d65347c01e726e13e245341d5fef317cde5ebc"
+              run: test "$(git rev-parse HEAD)" = "da0b9e044c91b4a54a013b06eeb1628dbee8ba6a"
             - name: Install pnpm dependencies
               uses: ./.github/actions/pnpm-install
               with:
@@ -48,9 +48,9 @@ jobs:
               run: |
                   set -euo pipefail
                   source_file=frontend/src/scenes/insights/utils.tsx
-                  test "$(git rev-parse HEAD^)" = "1e28a7b4be8996c6543ea714be97e47d9fbc3661"
+                  test "$(git rev-parse HEAD^^)" = "1e28a7b4be8996c6543ea714be97e47d9fbc3661"
                   trap 'git restore --source=HEAD -- "$source_file"' EXIT
-                  git show "HEAD^:$source_file" > "$source_file"
+                  git show "HEAD^^:$source_file" > "$source_file"
                   set +e
                   pnpm --filter=@posthog/frontend exec jest --runInBand --forceExit --runTestsByPath src/scenes/insights/utils.test.ts --json --outputFile="$RUNNER_TEMP/pathname-baseline.json"
                   status=$?
