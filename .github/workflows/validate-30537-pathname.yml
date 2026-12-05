@@ -1,0 +1,180 @@
+name: Pathname formatter validation (fork only)
+on:
+    pull_request:
+        branches: ['validation/30537-pathname-label']
+        paths: ['.github/workflows/validate-30537-pathname.yml']
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+    contents: read
+
+env:
+    NPM_CONFIG_AUDIT: 'false'
+    NPM_CONFIG_FUND: 'false'
+    TURBO_TELEMETRY_DISABLED: '1'
+    NODE_OPTIONS: --max-old-space-size=6144
+
+jobs:
+    pathname-jest:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+              with:
+                  ref: da0b9e044c91b4a54a013b06eeb1628dbee8ba6a
+                  fetch-depth: 3
+                  persist-credentials: false
+            - name: Verify exact candidate
+              run: test "$(git rev-parse HEAD)" = "da0b9e044c91b4a54a013b06eeb1628dbee8ba6a"
+            - name: Install pnpm dependencies
+              uses: ./.github/actions/pnpm-install
+              with:
+                  install-command: pnpm --filter=@posthog/frontend... install --frozen-lockfile
+            - name: Build products
+              run: pnpm --filter=@posthog/frontend build:products
+            - name: Run native Jest suite
+              run: pnpm --filter=@posthog/frontend exec jest --runInBand --forceExit --runTestsByPath src/scenes/insights/utils.test.ts
+
+            - name: Check changed-file formatting
+              run: |
+                  pnpm exec oxfmt frontend/src/scenes/insights/utils.tsx frontend/src/scenes/insights/utils.test.ts
+                  git diff -- frontend/src/scenes/insights/utils.tsx frontend/src/scenes/insights/utils.test.ts
+                  git diff --exit-code -- frontend/src/scenes/insights/utils.tsx frontend/src/scenes/insights/utils.test.ts
+            - name: Verify regression tests fail against upstream formatter
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  source_file=frontend/src/scenes/insights/utils.tsx
+                  test "$(git rev-parse HEAD^^)" = "1e28a7b4be8996c6543ea714be97e47d9fbc3661"
+                  trap 'git restore --source=HEAD -- "$source_file"' EXIT
+                  git show "HEAD^^:$source_file" > "$source_file"
+                  set +e
+                  pnpm --filter=@posthog/frontend exec jest --runInBand --forceExit --runTestsByPath src/scenes/insights/utils.test.ts --json --outputFile="$RUNNER_TEMP/pathname-baseline.json"
+                  status=$?
+                  set -e
+                  test "$status" = 1
+                  node - "$RUNNER_TEMP/pathname-baseline.json" <<'NODE'
+                  const assert = require('node:assert/strict')
+                  const result = require(process.argv[2])
+                  const failed = result.testResults.flatMap(suite => suite.assertionResults.filter(test => test.status === 'failed').map(test => test.title))
+                  const expected = [
+                      'formats event pathname /%E6%97%A5%E6%9C%AC as /日本',
+                      'formats event pathname /%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE as /বাংলা',
+                      'formats event pathname /a%2Fb as /a/b',
+                      'formats event pathname /%252F as /%2F',
+                      'decodes only the pathname in multiple breakdowns',
+                      'formats a single modern pathname breakdown without an explicit index',
+                      'decodes a pathname before truncating its label',
+                  ]
+                  assert.equal(result.numTotalTests, 88)
+                  assert.equal(result.numPassedTests, 81)
+                  assert.equal(result.numFailedTests, expected.length)
+                  assert.deepEqual(failed.sort(), expected.sort())
+                  console.log('Baseline: 81/88 passed; all seven expected regressions reproduced.')
+                  NODE
+            - name: Verify clean restored candidate
+              run: git diff --exit-code -- frontend/src/scenes/insights/utils.tsx frontend/src/scenes/insights/utils.test.ts
+
+    pathname-browser-demo:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+              with:
+                  ref: da0b9e044c91b4a54a013b06eeb1628dbee8ba6a
+                  persist-credentials: false
+            - name: Verify exact candidate
+              run: test "$(git rev-parse HEAD)" = "da0b9e044c91b4a54a013b06eeb1628dbee8ba6a"
+            - name: Install Storybook dependencies
+              uses: ./.github/actions/pnpm-install
+              with:
+                  install-command: pnpm --filter=@posthog/storybook... install --frozen-lockfile
+            - name: Configure existing Insights scene with mock pathname data
+              shell: bash
+              run: |
+                  node --input-type=module <<'NODE'
+                  import fs from 'node:fs'
+                  import assert from 'node:assert/strict'
+                  const file = 'frontend/src/mocks/fixtures/api/projects/team_id/insights/trendsLineBreakdown.json'
+                  const fixture = JSON.parse(fs.readFileSync(file, 'utf8'))
+                  const values = ['/%E6%97%A5%E6%9C%AC', '/%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE', '/100%']
+                  assert.ok(fixture.result.length >= values.length)
+                  fixture.name = 'Pageviews by pathname (mock data)'
+                  fixture.derived_name = fixture.name
+                  fixture.query.source.breakdownFilter = { breakdown: '$pathname', breakdown_type: 'event' }
+                  delete fixture.query.source.trendsFilter.resultCustomizations
+                  fixture.result = fixture.result.slice(0, values.length).map((row, i) => ({
+                      ...row, label: '$pageview - ' + values[i], breakdown_value: values[i],
+                      persons_urls: [],
+                      filter: { ...row.filter, breakdown: '$pathname' },
+                  }))
+                  fs.writeFileSync(file, JSON.stringify(fixture, null, 4) + '\n')
+                  const story = 'products/product_analytics/frontend/insights/trends/TrendsLineChart/TrendsLineChart.stories.tsx'
+                  const original = fs.readFileSync(story, 'utf8')
+                  const anchor = "createInsightStory(trendsLineBreakdownFixture as any, 'edit')"
+                  assert.equal(original.split(anchor).length, 2)
+                  fs.writeFileSync(story, original.replace(anchor, "createInsightStory(trendsLineBreakdownFixture as any, 'edit', true)"))
+                  NODE
+            - name: Build native Storybook
+              run: |
+                  bin/turbo --filter=@posthog/storybook prepare
+                  pnpm --filter=@posthog/storybook build --test
+            - name: Install Chromium
+              run: pnpm --filter=@posthog/storybook exec playwright install --with-deps chromium
+            - name: Capture actual Insights scene
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  pnpm --filter=@posthog/storybook exec http-server dist -p 6006 -c-1 > "$RUNNER_TEMP/storybook.log" 2>&1 &
+                  server=$!
+                  trap 'kill "$server" 2>/dev/null || true' EXIT
+                  pnpm --filter=@posthog/storybook exec wait-on --timeout 60000 http://127.0.0.1:6006/index.json
+                  cd common/storybook
+                  node --input-type=module <<'NODE'
+                  import { chromium } from '@playwright/test'
+                  import assert from 'node:assert/strict'
+                  import fs from 'node:fs'
+                  const index = JSON.parse(fs.readFileSync('dist/index.json', 'utf8'))
+                  const story = Object.values(index.entries).find(entry => entry.title === 'Insights/TrendsLineChart' && entry.name === 'Edit Scene Breakdown')
+                  assert.ok(story, 'existing Insights scene story found')
+                  const browser = await chromium.launch({ headless: true })
+                  try {
+                      const page = await browser.newPage({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 1 })
+                      page.on('pageerror', error => console.error('Browser error:', error.message))
+                      await page.goto('http://127.0.0.1:6006/iframe.html?id=' + story.id + '&viewMode=story', { waitUntil: 'domcontentloaded', timeout: 120000 })
+                      await page.locator('[data-attr=trend-line-graph] > canvas[role="img"][data-hog-charts-paint="done"]').waitFor({ state: 'visible', timeout: 120000 })
+                      for (const label of ['/日本', '/বাংলা', '/100%']) {
+                          await page.getByText(label, { exact: true }).first().waitFor({ state: 'visible', timeout: 60000 })
+                          console.log('Visible real Insights label:', label)
+                      }
+                      await page.screenshot({ path: process.env.RUNNER_TEMP + '/pathname-insights.png', fullPage: true, animations: 'disabled' })
+                  } catch (error) {
+                      const page = browser.contexts()[0]?.pages()[0]
+                      if (page) {
+                          console.error('Rendered body:', (await page.locator('body').innerText()).slice(0, 12000))
+                          await page.screenshot({ path: process.env.RUNNER_TEMP + '/pathname-browser-failure.png', fullPage: true }).catch(console.error)
+                      }
+                      throw error
+                  } finally {
+                      await browser.close()
+                  }
+                  NODE
+            - name: Upload screenshot of rendered mock Insights scene
+              uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+              with:
+                  name: pathname-insights-demo
+                  path: ${{ runner.temp }}/pathname-insights.png
+                  if-no-files-found: error
+                  retention-days: 14
+
+            - name: Upload browser failure evidence
+              if: failure()
+              uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+              with:
+                  name: pathname-browser-failure
+                  path: ${{ runner.temp }}/pathname-browser-failure.png
+                  if-no-files-found: ignore
+                  retention-days: 7
