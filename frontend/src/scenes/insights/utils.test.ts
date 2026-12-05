@@ -248,6 +248,63 @@ describe('formatBreakdownLabel()', () => {
         expect(formatBreakdownLabel('millenial', breakdownFilter, [], identity)).toEqual('millenial')
     })
 
+    it.each([
+        ['/%E6%97%A5%E6%9C%AC', '/日本'],
+        ['/%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE', '/বাংলা'],
+        ['/a%2Fb', '/a/b'],
+        ['/%252F', '/%2F'],
+        ['/a+b', '/a+b'],
+        ['/100%', '/100%'],
+        ['/%E0%A4%A', '/%E0%A4%A'],
+        ['/日本', '/日本'],
+    ])('formats event pathname %s as %s', (input, expected) => {
+        const breakdownFilter: BreakdownFilter = { breakdown: '$pathname', breakdown_type: 'event' }
+        expect(formatBreakdownLabel(input, breakdownFilter, [], identity)).toEqual(expected)
+    })
+
+    it('decodes only the pathname in multiple breakdowns', () => {
+        const encoded = '/%E6%97%A5%E6%9C%AC'
+        const breakdownFilter: BreakdownFilter = {
+            breakdowns: [
+                { property: 'name', type: 'event' },
+                { property: '$pathname', type: 'event' },
+            ],
+        }
+        const values = [encoded, encoded]
+        expect(formatBreakdownLabel(values, breakdownFilter, [], identity)).toEqual(encoded + '::/日本')
+        expect(formatBreakdownLabel(encoded, breakdownFilter, [], identity, 1)).toEqual('/日本')
+        expect(formatBreakdownLabel(encoded, breakdownFilter, [], identity)).toEqual(encoded)
+        expect(values).toEqual([encoded, encoded])
+    })
+
+    it('formats a single modern pathname breakdown without an explicit index', () => {
+        const breakdownFilter: BreakdownFilter = { breakdowns: [{ property: '$pathname', type: 'event' }] }
+        expect(formatBreakdownLabel('/%E6%97%A5%E6%9C%AC', breakdownFilter, [], identity)).toEqual('/日本')
+    })
+
+    it('preserves unrelated encoded breakdowns and full URLs', () => {
+        const encoded = '/%E6%97%A5%E6%9C%AC'
+        expect(formatBreakdownLabel(encoded, { breakdown: 'name', breakdown_type: 'event' }, [], identity)).toEqual(
+            encoded
+        )
+        expect(formatBreakdownLabel(encoded, { breakdown: '$pathname', breakdown_type: 'person' }, [], identity)).toEqual(
+            encoded
+        )
+        const url = 'https://example.com/a%2Fb'
+        expect(formatBreakdownLabel(url, { breakdown: '$current_url', breakdown_type: 'event' }, [], identity)).toEqual(
+            url
+        )
+    })
+
+    it('decodes a pathname before truncating its label', () => {
+        const breakdownFilter: BreakdownFilter = { breakdown: '$pathname', breakdown_type: 'event' }
+        const encoded = '/' + '%E6%97%A5'.repeat(201)
+        expect(formatBreakdownLabel(encoded, breakdownFilter, [], identity)).toEqual('/' + '日'.repeat(199) + '…')
+        expect(formatBreakdownLabel(encoded, breakdownFilter, [], identity, undefined, undefined, false)).toEqual(
+            '/' + '日'.repeat(201)
+        )
+    })
+
     it('handles string breakdowns for "other" value', () => {
         const breakdownFilter: BreakdownFilter = {
             breakdown: 'demographic',
