@@ -145,12 +145,19 @@ jobs:
                       const page = await browser.newPage({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 1 })
                       page.on('pageerror', error => console.error('Browser error:', error.message))
                       await page.goto('http://127.0.0.1:6006/iframe.html?id=' + story.id + '&viewMode=story', { waitUntil: 'domcontentloaded', timeout: 120000 })
-                      await page.locator('[data-attr=trend-line-graph] > canvas').waitFor({ state: 'visible', timeout: 120000 })
+                      await page.locator('[data-attr=trend-line-graph] > canvas[role="img"][data-hog-charts-paint="done"]').waitFor({ state: 'visible', timeout: 120000 })
                       for (const label of ['/日本', '/বাংলা', '/100%']) {
                           await page.getByText(label, { exact: true }).first().waitFor({ state: 'visible', timeout: 60000 })
                           console.log('Visible real Insights label:', label)
                       }
                       await page.screenshot({ path: process.env.RUNNER_TEMP + '/pathname-insights.png', fullPage: true, animations: 'disabled' })
+                  } catch (error) {
+                      const page = browser.contexts()[0]?.pages()[0]
+                      if (page) {
+                          console.error('Rendered body:', (await page.locator('body').innerText()).slice(0, 12000))
+                          await page.screenshot({ path: process.env.RUNNER_TEMP + '/pathname-browser-failure.png', fullPage: true }).catch(console.error)
+                      }
+                      throw error
                   } finally {
                       await browser.close()
                   }
@@ -162,3 +169,12 @@ jobs:
                   path: ${{ runner.temp }}/pathname-insights.png
                   if-no-files-found: error
                   retention-days: 14
+
+            - name: Upload browser failure evidence
+              if: failure()
+              uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+              with:
+                  name: pathname-browser-failure
+                  path: ${{ runner.temp }}/pathname-browser-failure.png
+                  if-no-files-found: ignore
+                  retention-days: 7
