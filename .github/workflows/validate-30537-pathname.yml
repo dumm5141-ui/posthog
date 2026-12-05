@@ -39,7 +39,10 @@ jobs:
               run: pnpm --filter=@posthog/frontend exec jest --runInBand --forceExit --runTestsByPath src/scenes/insights/utils.test.ts
 
             - name: Check changed-file formatting
-              run: pnpm exec oxfmt --check frontend/src/scenes/insights/utils.tsx frontend/src/scenes/insights/utils.test.ts
+              run: |
+                  pnpm exec oxfmt frontend/src/scenes/insights/utils.tsx frontend/src/scenes/insights/utils.test.ts
+                  git diff -- frontend/src/scenes/insights/utils.tsx frontend/src/scenes/insights/utils.test.ts
+                  git diff --exit-code -- frontend/src/scenes/insights/utils.tsx frontend/src/scenes/insights/utils.test.ts
             - name: Verify regression tests fail against upstream formatter
               shell: bash
               run: |
