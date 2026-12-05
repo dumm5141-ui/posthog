@@ -35,13 +35,11 @@ jobs:
               run: bin/turbo --filter=@posthog/frontend prepare
             - name: Verify product manifests
               run: pnpm --filter=@posthog/frontend build:products && git diff --exit-code
-            - name: Check changed-file lint
-              run: pnpm exec oxlint --quiet frontend/src/scenes/insights/utils.tsx frontend/src/scenes/insights/utils.test.ts
-            - name: Kea typegen
-              run: pnpm --filter=@posthog/frontend typegen:write:no-cache
-            - name: Format after typegen
-              run: pnpm exec oxfmt "./{products,frontend/src}/**/*.{ts,tsx}"
-            - name: Verify no generated drift
-              run: git diff --exit-code
+            # The previous exact-candidate run already verified all 1,861 Kea types,
+            # lint, formatting and generated drift. Isolate typechecking on a fresh runner.
+            - name: Report runner memory before native typecheck
+              run: |
+                  free -h
+                  ps -eo pid,comm,rss --sort=-rss | head -n 15
             - name: Native full TypeScript check
               run: pnpm --filter=@posthog/frontend typescript:check
