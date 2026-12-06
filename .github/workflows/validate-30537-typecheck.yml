@@ -1,0 +1,62 @@
+name: Pathname frontend typecheck (fork only)
+on:
+    pull_request:
+        branches: ['validation/30537-pathname-label']
+        paths: ['.github/workflows/validate-30537-typecheck.yml']
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+    contents: read
+
+env:
+    NPM_CONFIG_AUDIT: 'false'
+    NPM_CONFIG_FUND: 'false'
+    TURBO_TELEMETRY_DISABLED: '1'
+
+jobs:
+    frontend-typecheck:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+              with:
+                  ref: da0b9e044c91b4a54a013b06eeb1628dbee8ba6a
+                  persist-credentials: false
+            - name: Verify exact candidate
+              run: test "$(git rev-parse HEAD)" = "da0b9e044c91b4a54a013b06eeb1628dbee8ba6a"
+            - name: Install dependencies
+              uses: ./.github/actions/pnpm-install
+              with:
+                  install-command: pnpm --filter=@posthog/playwright... install --frozen-lockfile
+            - name: Prepare frontend
+              run: bin/turbo --filter=@posthog/frontend prepare
+            - name: Verify product manifests
+              run: pnpm --filter=@posthog/frontend build:products && git diff --exit-code
+            # The previous exact-candidate run already verified all 1,861 Kea types,
+            # lint, formatting and generated drift. Isolate typechecking on a fresh runner.
+            - name: Release memory from unused services on disposable runner
+              run: |
+                  set -euo pipefail
+                  # No server or containers are needed for the offline typecheck.
+                  # Do not stop container services if any running container exists.
+                  if systemctl is-active --quiet php8.3-fpm.service; then
+                      sudo systemctl stop php8.3-fpm.service
+                  fi
+                  if systemctl is-active --quiet docker.service; then
+                      if running_containers="$(sudo docker ps -q)" && [ -z "$running_containers" ]; then
+                          sudo systemctl stop docker.socket docker.service
+                          if systemctl is-active --quiet containerd.service; then
+                              sudo systemctl stop containerd.service
+                          fi
+                      fi
+                  fi
+                  free -h
+            - name: Report runner memory before native typecheck
+              run: |
+                  free -h
+                  ps -eo pid,comm,rss --sort=-rss | head -n 15
+            - name: Native full TypeScript check
+              run: pnpm --filter=@posthog/frontend typescript:check
