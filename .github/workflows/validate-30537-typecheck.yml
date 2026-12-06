@@ -37,6 +37,23 @@ jobs:
               run: pnpm --filter=@posthog/frontend build:products && git diff --exit-code
             # The previous exact-candidate run already verified all 1,861 Kea types,
             # lint, formatting and generated drift. Isolate typechecking on a fresh runner.
+            - name: Release memory from unused services on disposable runner
+              run: |
+                  set -euo pipefail
+                  # No server or containers are needed for the offline typecheck.
+                  # Do not stop container services if any running container exists.
+                  if systemctl is-active --quiet php8.3-fpm.service; then
+                      sudo systemctl stop php8.3-fpm.service
+                  fi
+                  if systemctl is-active --quiet docker.service; then
+                      if running_containers="$(sudo docker ps -q)" && [ -z "$running_containers" ]; then
+                          sudo systemctl stop docker.socket docker.service
+                          if systemctl is-active --quiet containerd.service; then
+                              sudo systemctl stop containerd.service
+                          fi
+                      fi
+                  fi
+                  free -h
             - name: Report runner memory before native typecheck
               run: |
                   free -h
