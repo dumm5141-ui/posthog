@@ -25,8 +25,11 @@ jobs:
               with:
                   ref: da0b9e044c91b4a54a013b06eeb1628dbee8ba6a
                   persist-credentials: false
-            - name: Verify exact candidate
-              run: test "$(git rev-parse HEAD)" = "da0b9e044c91b4a54a013b06eeb1628dbee8ba6a"
+            - name: Verify exact candidate and tree
+              run: |
+                  set -euo pipefail
+                  test "$(git rev-parse HEAD)" = "da0b9e044c91b4a54a013b06eeb1628dbee8ba6a"
+                  test "$(git rev-parse HEAD^{tree})" = "f0ce51a126de79398ed0aff4fa97b8838939da7f"
             - name: Install dependencies
               uses: ./.github/actions/pnpm-install
               with:
