@@ -133,8 +133,22 @@ export const urlPatternOptions = {
     segmentValueCharset: "a-zA-Z0-9-_~ %.@()!'|:",
 }
 
+// Group keys are user-provided. Only normalize the key for route matching;
+// scene dispatch captures the original encoded key before loading the scene.
+const groupDetailPath = /^(\/groups\/\d+\/)([^/]+)(\/[^/]+)?$/
+const routeSegmentPattern = new RegExp(`^[${urlPatternOptions.segmentValueCharset}]+$`)
+
+export function rawGroupKeyPathSegment(pathname: string): string | undefined {
+    return groupDetailPath.exec(stripTrailingSlash(removeProjectIdIfPresent(pathname)))?.[2]
+}
+
 export function pathFromWindowToRoutes(path: string): string {
-    return stripTrailingSlash(removeProjectIdIfPresent(path))
+    const route = stripTrailingSlash(removeProjectIdIfPresent(path))
+    return route.replace(groupDetailPath, (match, prefix: string, groupKey: string, tab?: string) =>
+        routeSegmentPattern.test(groupKey)
+            ? match
+            : `${prefix}${encodeURIComponent(groupKey).replace(/\*/g, '%2A')}${tab ?? ''}`
+    )
 }
 
 /**
