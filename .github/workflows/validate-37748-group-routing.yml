@@ -20,13 +20,14 @@ jobs:
         steps:
             - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
-                  ref: 387bbb5b2ef1eef66fcba4565b13667dba301155
+                  ref: 082ab95b1080f1f3d56fef2993bd6309163b30d1
                   fetch-depth: 2
                   persist-credentials: false
             - name: Verify exact candidate
               run: |
-                  test "$(git rev-parse HEAD)" = "387bbb5b2ef1eef66fcba4565b13667dba301155"
-                  test "$(git rev-parse HEAD^)" = "7912e76b346beb9ce429e44ffe3d194dd8789859"
+                  test "$(git rev-parse HEAD)" = "082ab95b1080f1f3d56fef2993bd6309163b30d1"
+                  test "$(git rev-parse HEAD^{tree})" = "c510cf04ac0db045c2c26e52baf77281bdcbd4f9"
+                  test "$(git rev-parse HEAD^)" = "0a07de22da91f0f0a7d4c8db1de5e8b5de8787b9"
             - name: Install dependencies
               uses: ./.github/actions/pnpm-install
               with:
