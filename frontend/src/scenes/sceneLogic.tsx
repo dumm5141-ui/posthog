@@ -28,7 +28,12 @@ import { preflightLogic } from 'lib/logic/preflightLogic'
 import { markBootPhase } from 'lib/utils/bootTiming'
 import { getAppContext } from 'lib/utils/getAppContext'
 import { isChunkLoadError } from 'lib/utils/isChunkLoadError'
-import { addProjectIdIfMissing, getProjectIdentifierInPath, removeProjectIdIfPresent } from 'lib/utils/kea-router'
+import {
+    addProjectIdIfMissing,
+    getProjectIdentifierInPath,
+    rawGroupKeyPathSegment,
+    removeProjectIdIfPresent,
+} from 'lib/utils/kea-router'
 import { handleLoginRedirect } from 'lib/utils/loginRedirect'
 import { retryImport } from 'lib/utils/retryImport'
 import { isStableChunkBuild, reloadAfterChunkLoadError } from 'lib/utils/stableChunks'
@@ -1232,6 +1237,7 @@ export const sceneLogic = kea<sceneLogicType>([
             hashParams: Params,
             payload: {
                 method: string
+                pathname: string
             }
         ) => any
         const mapping: Record<string, RouteHandler> = {}
@@ -1305,16 +1311,21 @@ export const sceneLogic = kea<sceneLogicType>([
 
         const projectHomepagePath = urls.projectHomepage()
         for (const [path, [scene, sceneKey]] of Object.entries(routes)) {
-            mapping[path] = guardRoute((params, searchParams, hashParams, { method }) => {
+            mapping[path] = guardRoute((params, searchParams, hashParams, { method, pathname }) => {
                 // A direct visit to /home honors the configured homepage just like the Home button.
                 if (path === projectHomepagePath && redirectToConfiguredHomepage(searchParams, hashParams)) {
                     return
                 }
+                // Keep the raw group key with this navigation, not the later browser location.
+                const sceneRouteParams =
+                    scene === Scene.Group
+                        ? { ...params, groupKey: rawGroupKeyPathSegment(pathname) ?? params.groupKey }
+                        : params
                 actions.openScene(
                     scene,
                     sceneKey,
                     {
-                        params,
+                        params: sceneRouteParams,
                         searchParams,
                         hashParams,
                     },
