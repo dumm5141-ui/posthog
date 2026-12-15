@@ -1,0 +1,44 @@
+name: Group routing validation (fork only)
+on:
+    pull_request:
+        branches: ['validation/37748-group-key-routing']
+        paths: ['.github/workflows/validate-37748-group-routing.yml']
+
+permissions:
+    contents: read
+
+env:
+    NPM_CONFIG_AUDIT: 'false'
+    NPM_CONFIG_FUND: 'false'
+    TURBO_TELEMETRY_DISABLED: '1'
+    NODE_OPTIONS: --max-old-space-size=6144
+
+jobs:
+    group-routing-jest:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+              with:
+                  ref: dd05c21164e33836fc388d193d196880f5731f74
+                  fetch-depth: 2
+                  persist-credentials: false
+            - name: Verify exact candidate
+              run: |
+                  test "$(git rev-parse HEAD)" = "dd05c21164e33836fc388d193d196880f5731f74"
+                  test "$(git rev-parse HEAD^{tree})" = "289a4a32a1c907c2aaab89c380841bbb657c8ea0"
+                  test "$(git rev-parse HEAD^)" = "91bf421c3992a75773e7b2a5194978f76b57fa22"
+            - name: Install dependencies
+              uses: ./.github/actions/pnpm-install
+              with:
+                  install-command: pnpm --filter=@posthog/frontend... install --frozen-lockfile
+            - name: Build products
+              run: pnpm --filter=@posthog/frontend build:products
+            - name: Run native router and scene tests
+              run: pnpm --filter=@posthog/frontend exec jest --runInBand --forceExit --runTestsByPath src/lib/utils/kea-router.test.ts src/scenes/sceneLogic.test.tsx
+            - name: Check changed-file format
+              if: success() || failure()
+              run: pnpm exec oxfmt --check frontend/src/lib/utils/kea-router.ts frontend/src/lib/utils/kea-router.test.ts frontend/src/scenes/sceneLogic.tsx frontend/src/scenes/sceneLogic.test.tsx
+            - name: Check changed-file lint
+              if: success() || failure()
+              run: pnpm exec oxlint --quiet frontend/src/lib/utils/kea-router.ts frontend/src/lib/utils/kea-router.test.ts frontend/src/scenes/sceneLogic.tsx frontend/src/scenes/sceneLogic.test.tsx
