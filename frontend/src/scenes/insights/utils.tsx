@@ -11,6 +11,7 @@ import { humanFriendlyNumber } from 'lib/utils/numbers'
 import { objectsEqual } from 'lib/utils/objects'
 import { removeUndefinedAndNull } from 'lib/utils/objects'
 import { ensureStringIsNotBlank } from 'lib/utils/strings'
+import { tryDecodeURIComponent } from 'lib/utils/url'
 import { queryUsesFiltersPlaceholder } from 'scenes/data-warehouse/editor/sql-utils'
 import { isWarehouseSeriesNode } from 'scenes/insights/filters/ActionFilter/seriesNode'
 import { teamLogic } from 'scenes/teamLogic'
@@ -273,6 +274,30 @@ export function getCohortNameFromId(
     return `Cohort ${cohortId}`
 }
 
+function isEventPathnameBreakdown(
+    breakdownFilter: BreakdownFilter | null | undefined,
+    multipleBreakdownIndex: number | undefined
+): boolean {
+    const index = multipleBreakdownIndex ?? 0
+    const breakdowns = breakdownFilter?.breakdowns
+    if (breakdowns?.length) {
+        const breakdown = breakdowns[index]
+        return (
+            (multipleBreakdownIndex != null || breakdowns.length === 1) &&
+            breakdown?.type === 'event' &&
+            breakdown.property === '$pathname'
+        )
+    }
+
+    const property = breakdownFilter?.breakdown
+    return (
+        breakdownFilter?.breakdown_type === 'event' &&
+        (Array.isArray(property)
+            ? (multipleBreakdownIndex != null || property.length === 1) && property[index] === '$pathname'
+            : property === '$pathname')
+    )
+}
+
 export function formatBreakdownLabel(
     breakdown_value: BreakdownKeyType | undefined,
     breakdownFilter: BreakdownFilter | null | undefined,
@@ -381,7 +406,9 @@ export function formatBreakdownLabel(
                 ? BREAKDOWN_OTHER_DISPLAY
                 : isNullBreakdown(breakdown_value) || breakdown_value === ''
                   ? BREAKDOWN_NULL_DISPLAY
-                  : breakdown_value
+                  : breakdown_value.startsWith('/') && isEventPathnameBreakdown(breakdownFilter, multipleBreakdownIndex)
+                    ? tryDecodeURIComponent(breakdown_value)
+                    : breakdown_value
 
         if (truncateLabel && label.length > 200) {
             return label.slice(0, 200) + '…'
