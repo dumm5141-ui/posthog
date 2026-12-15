@@ -2,6 +2,8 @@ import {
     addProjectIdIfMissing,
     ensureRoutablePathname,
     getProjectSwitchTargetUrl,
+    pathFromWindowToRoutes,
+    rawGroupKeyPathSegment,
     removeProjectIdIfPresent,
     stripTrailingSlash,
     stripTrailingSlashFromUrl,
@@ -144,6 +146,30 @@ describe('router-utils', () => {
             ['/project/1/tracing/operation', '/project/2/tracing'],
         ])('with the real route table, switching from %s lands on %s', (currentPath, expected) => {
             expect(getProjectSwitchTargetUrl(currentPath, 2, 1, 2, sectionTabPaths)).toEqual(expected)
+        })
+    })
+
+    describe('group detail routes', () => {
+        it.each(['[dev]-87DCECF7', 'München', 'বাংলা', '中文', '🙂', '{test}', '*', 'a/b', '50%off', 'literal%5B', 'literal%2F', 'acme'])(
+            'preserves the exact group key %s with and without a tab',
+            (key) => {
+                for (const tab of ['', '/events']) {
+                    const pathname = `/project/123/groups/0/${encodeURIComponent(key)}${tab}`
+                    const route = pathFromWindowToRoutes(decodeURI(pathname))
+                    expect(route).toMatch(/^\/groups\/0\/[a-zA-Z0-9-_~ %.@()!'|:]+(?:\/events)?$/)
+                    expect(decodeURIComponent(rawGroupKeyPathSegment(pathname)!)).toBe(key)
+                }
+            }
+        )
+
+        it.each([
+            '/groups/0',
+            '/groups/0/new',
+            '/groups/0/acme/events',
+            '/groups/0/acme/events/extra',
+            '/person/[dev]',
+        ])('leaves existing route structure untouched: %s', (pathname) => {
+            expect(pathFromWindowToRoutes(pathname)).toBe(pathname)
         })
     })
 

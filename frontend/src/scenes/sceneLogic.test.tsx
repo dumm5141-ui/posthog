@@ -75,6 +75,7 @@ const testScenes: Record<string, () => any> = {
     [Scene.AIObservabilityOfflineExperiments]: sceneImport,
     [Scene.Billing]: sceneImport,
     [Scene.DataManagement]: sceneImport,
+    [Scene.Group]: sceneImport,
     [Scene.OAuthAuthorize]: sceneImport,
     [Scene.OrganizationCreateFirst]: sceneImport,
     [Scene.OrganizationDeactivated]: sceneImport,
@@ -114,6 +115,19 @@ describe('sceneLogic', () => {
         logic = sceneLogic.build({ scenes: testScenes })
         logic.mount()
         await expectLogic(logic).delay(1)
+    })
+
+    it('captures each exact encoded group key when switching between group routes', async () => {
+        for (const key of ['[dev]', '%5Bdev%5D', 'a/b', 'literal%2F', 'München', 'acme']) {
+            router.actions.push(urls.group(0, key, true, 'events'))
+            await expectLogic(logic).delay(1)
+            expect(logic.values.activeSceneId).toBe(Scene.Group)
+            expect(logic.values.sceneParams.params).toMatchObject({
+                groupTypeIndex: '0',
+                groupKey: encodeURIComponent(key),
+                groupTab: 'events',
+            })
+        }
     })
 
     it('has preloaded some scenes', async () => {
